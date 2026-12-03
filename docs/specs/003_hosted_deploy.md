@@ -1,7 +1,7 @@
 # 003 — Деплой на VPS: Docker Compose + Caddy
 
 **Агент:** Claude Code, Opus — цепочка А (после 002).
-**Решения:** T-07, T-08.
+**Решения:** T-07, T-08, T-10, T-11.
 
 Зачем: владелец по одной инструкции поднимает сервер на пустом VPS, и Claude с телефона читает его Telegram.
 
@@ -11,13 +11,13 @@
 2. `deploy/compose.yaml` — сервис `app` (порт наружу не публикуется, только сеть compose, том `data:/data`,
    `env_file: .env`), сервис `caddy` (80, 443, том `caddy_data`), `restart: unless-stopped`, ротация логов.
 3. `deploy/Caddyfile` — `{$DOMAIN}` → `reverse_proxy app:8080`; HSTS; заголовок Authorization в логи не писать.
-4. `deploy/.env.example` — `DOMAIN`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_MCP_PUBLIC_URL`,
+4. `deploy/.env.example` — `DOMAIN` (по умолчанию `tg.shohruxbekyigitaliev.uz`), `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_MCP_PUBLIC_URL`,
    `TELEGRAM_MCP_BOT_TOKEN`, `TELEGRAM_MCP_OWNER_IDS`, `TELEGRAM_MCP_READ_ONLY=true`,
    `TELEGRAM_MCP_ARCHIVE_MODE=off`, `TELEGRAM_MCP_LOG_LEVEL=INFO` — с комментарием к каждой.
 5. `deploy/README.md` — путь владельца по шагам, команды целиком:
    - VPS Ubuntu, 1 ГБ RAM; вход по SSH-ключу, пароль выключен; ufw: 22, 80, 443; Docker.
    - DNS: A-запись поддомена на IP сервера.
-   - Бот у @BotFather; свой Telegram user ID; api_id и api_hash на my.telegram.org.
+   - Бот у @BotFather; свой Telegram user ID; api_id и api_hash на my.telegram.org, App title «Unofficial Telegram for Claude».
    - `git clone`, `cp deploy/.env.example deploy/.env`, заполнить, `docker compose -f deploy/compose.yaml up -d --build`.
    - Вход: `docker compose -f deploy/compose.yaml run --rm app telegram-mcp login --account main` —
      номер, код и пароль вводятся в терминал, не в чат (T-07).

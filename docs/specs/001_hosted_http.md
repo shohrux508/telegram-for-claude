@@ -1,7 +1,7 @@
 # 001 — Серверный режим: `telegram-mcp serve-http` по Streamable HTTP
 
 **Агент:** Claude Code, Opus — цепочка А.
-**Решения:** T-02, T-05, T-06, T-08.
+**Решения:** T-02, T-05, T-06, T-08, T-10.
 
 Зачем: тот же набор инструментов, но по HTTP, чтобы им пользовался удалённый коннектор Claude.
 В этой спеке — без OAuth и только на loopback; OAuth — 002, деплой — 003.
@@ -31,7 +31,8 @@
    - чужой `Host` отклоняется;
    - `serve-http` с `http_host=0.0.0.0` без OAuth завершается с ошибкой;
    - при `read_only=true` есть `save_draft`, нет `send_message`.
-7. `src/telegram_mcp/hosted/README.md` — паспорт модуля 5–12 строк: что это, вход (`serve-http`),
+7. T-10: `accounts.py` — `device_model="Unofficial Telegram for Claude"`; поправить тест, если он проверяет имя.
+8. `src/telegram_mcp/hosted/README.md` — паспорт модуля 5–12 строк: что это, вход (`serve-http`),
    переменные, чего пока нет (OAuth — 002).
 
 ## Готово, когда
