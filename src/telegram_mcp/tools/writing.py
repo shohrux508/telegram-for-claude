@@ -1,4 +1,8 @@
-"""Tools that change something in Telegram. Not registered in read-only mode."""
+"""Tools that change something in Telegram.
+
+`register` is skipped in read-only mode; `register_drafts` never is: a draft is seen
+only by the account's owner (T-05).
+"""
 
 from __future__ import annotations
 
@@ -219,18 +223,6 @@ def register(
         return f"Pinned message #{message_id}."
 
     @telegram_tool(server, WRITE)
-    async def save_draft(chat: str | int, text: str, account: str | None = None) -> str:
-        """Put text into the chat's input field as a draft, without sending it.
-
-        Use this when the user wants to review and send a reply themselves. Empty text
-        clears the draft.
-        """
-        client = await manager.get(account)
-        peer = await resolve_chat(client, chat, policy)
-        await client(functions.messages.SaveDraftRequest(peer=peer, message=text))
-        return f"Draft saved in chat {await client.get_peer_id(peer)}; nothing was sent."
-
-    @telegram_tool(server, WRITE)
     async def archive_chat(
         chat: str | int, archived: bool = True, account: str | None = None
     ) -> str:
@@ -269,3 +261,19 @@ def register(
         else:
             raise TelegramMCPError("leave_chat only works for groups and channels, not users.")
         return f"Left: {format_entity(entity)}"
+
+
+def register_drafts(
+    server: MCPServer, manager: AccountManager, settings: Settings, policy: ChatPolicy
+) -> None:
+    @telegram_tool(server, WRITE)
+    async def save_draft(chat: str | int, text: str, account: str | None = None) -> str:
+        """Put text into the chat's input field as a draft, without sending it.
+
+        Use this when the user wants to review and send a reply themselves. Empty text
+        clears the draft.
+        """
+        client = await manager.get(account)
+        peer = await resolve_chat(client, chat, policy)
+        await client(functions.messages.SaveDraftRequest(peer=peer, message=text))
+        return f"Draft saved in chat {await client.get_peer_id(peer)}; nothing was sent."

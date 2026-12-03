@@ -135,7 +135,7 @@ class AccountManager:
             # The server only issues requests; skipping the update stream keeps it idle.
             receive_updates=False,
             flood_sleep_threshold=_FLOOD_SLEEP_THRESHOLD,
-            device_model="Telegram for Claude",
+            device_model="Unofficial Telegram for Claude",
             app_version=__version__,
         )
 

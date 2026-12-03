@@ -64,11 +64,11 @@ async def test_all_tools_are_exposed_with_hints(settings: Settings) -> None:
     assert {"limit", "query", "since", "before_id", "account"} <= set(schema["properties"])
 
 
-async def test_read_only_mode_hides_every_write_tool(settings: Settings) -> None:
+async def test_read_only_mode_hides_every_write_tool_but_drafts(settings: Settings) -> None:
     read_only = settings.model_copy(update={"read_only": True})
     async with Client(build_server(read_only)) as client:
         names = {tool.name for tool in (await client.list_tools()).tools}
-    assert names == READ_TOOLS
+    assert names == READ_TOOLS | {"save_draft"}
 
 
 async def test_tool_errors_reach_the_model_with_their_message(settings: Settings) -> None:
