@@ -206,6 +206,39 @@ class AccountManager:
         log.info("account_connected", account=name)
         return client
 
+    async def adopt(self, account: str, client: Any) -> None:
+        """Take over a client that has just logged in, instead of connecting anew."""
+        async with self._lock:
+            previous = self._clients.pop(account, None)
+            self._clients[account] = client
+        if previous is not None and previous is not client:
+            with contextlib.suppress(Exception):
+                await previous.disconnect()
+
+    async def remove(self, account: str) -> None:
+        """Log the account out on Telegram's side and delete its saved session.
+
+        Logging out is best effort (the session may already be revoked); the saved
+        session is deleted either way.
+        """
+        async with self._lock:
+            client = self._clients.pop(account, None)
+        try:
+            if client is None and self.has_session(account):
+                client = self.build_client(account)
+            if client is not None:
+                if not client.is_connected():
+                    await client.connect()
+                await client.log_out()
+        except Exception:
+            log.warning("account_logout_failed", account=account, exc_info=True)
+            if client is not None:
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+        finally:
+            self.forget(account)
+        log.info("account_removed", account=account)
+
     async def close(self) -> None:
         async with self._lock:
             clients, self._clients = self._clients, {}

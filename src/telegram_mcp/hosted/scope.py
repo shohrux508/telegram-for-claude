@@ -38,6 +38,10 @@ class ScopedAccountManager(AccountManager):
     person cannot even learn which other accounts the worker holds.
     """
 
+    def all_accounts(self) -> list[str]:
+        """Every account on the worker, for core's /admin only."""
+        return super().list_accounts()
+
     def list_accounts(self) -> list[str]:
         allowed = allowed_accounts()
         return [name for name in super().list_accounts() if name in allowed]

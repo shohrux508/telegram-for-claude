@@ -6,6 +6,19 @@ import logging
 import sys
 
 import structlog
+from structlog.typing import EventDict, WrappedLogger
+
+# Never logged, whoever passes them: login secrets typed into core's Mini App (T-16).
+SECRET_FIELDS = frozenset({"phone", "code", "password", "phone_code_hash", "session"})
+
+
+def redact_secrets(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
+    for key in SECRET_FIELDS & event_dict.keys():
+        value = event_dict[key]
+        # A phone already masked by the worker (it has no run of digits) may stay.
+        if not (key == "phone" and isinstance(value, str) and "**" in value):
+            event_dict[key] = "[redacted]"
+    return event_dict
 
 
 def configure_logging(level: str = "INFO") -> None:
@@ -17,6 +30,7 @@ def configure_logging(level: str = "INFO") -> None:
         processors=[
             # The worker binds who is asking (X-TG-Person) for the length of a request.
             structlog.contextvars.merge_contextvars,
+            redact_secrets,
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso"),
             structlog.dev.ConsoleRenderer(colors=False),

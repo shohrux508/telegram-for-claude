@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any
+
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
 
 from telegram_mcp.config import Settings
+from telegram_mcp.hosted.admin import AdminApi
 from telegram_mcp.hosted.auth import WorkerAuthMiddleware, WorkerConfigError, check_worker_key
+from telegram_mcp.hosted.logins import LoginRegistry
 from telegram_mcp.hosted.scope import ScopedAccountManager
 from telegram_mcp.hosted.session_store import SessionStoreError, open_store
 from telegram_mcp.server import build_server
@@ -49,6 +57,9 @@ def build_http_app(settings: Settings) -> Starlette:
     server = build_server(settings, background_sync=False, manager=manager)
 
     server.custom_route("/healthz", methods=["GET"])(_healthz)
+    logins = LoginRegistry(manager)
+    for route in AdminApi(manager, logins).routes():
+        server.custom_route(route.path, methods=sorted(route.methods or ()))(route.endpoint)
 
     app = server.streamable_http_app(
         streamable_http_path="/mcp",
@@ -60,7 +71,29 @@ def build_http_app(settings: Settings) -> Starlette:
         host=settings.http_host,
     )
     app.add_middleware(WorkerAuthMiddleware, key=key)
+    app.state.logins = logins
+    app.router.lifespan_context = _with_logins(app.router.lifespan_context, logins)
     return app
+
+
+def _with_logins(
+    inner: Callable[[Any], AbstractAsyncContextManager[Any]], logins: LoginRegistry
+) -> Callable[[Any], AbstractAsyncContextManager[Any]]:
+    """The SDK's lifespan plus the login sweeper; logins close before the accounts do."""
+
+    @asynccontextmanager
+    async def lifespan(app: Any) -> AsyncIterator[Any]:
+        async with inner(app) as state:
+            sweeper = asyncio.create_task(logins.run_sweeper())
+            try:
+                yield state
+            finally:
+                sweeper.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await sweeper
+                await logins.close()
+
+    return lifespan
 
 
 def run_worker(settings: Settings) -> None:

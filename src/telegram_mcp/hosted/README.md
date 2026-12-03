@@ -15,3 +15,8 @@
   права 600. `AccountManager` берёт store сам, если ключ задан; после подключения и при остановке пишет сессию
   обратно. Нет ключа — воркер не стартует. **Ключ потерян — сессии не вернуть: все входят заново.**
   Запасной вход по SSH: `telegram-mcp login --account <имя>` с теми же переменными — пишет в store.
+- `admin.py`, `logins.py` — служебный API `/admin` (T-16), за тем же ключом, без `X-TG-Accounts`:
+  `GET /admin/accounts`, `POST /admin/logins` → `…/code` → `…/password`, `DELETE /admin/logins/{id}`,
+  `DELETE /admin/accounts/{name}` (выход в Telegram + удаление файла). Ручки и ошибки — `docs/worker-api.md`.
+  Вход живёт 10 минут в памяти (StringSession, на диск — только после успеха), фоновая очистка раз в 30 с.
+  Номер, код, пароль — не в логах (`log.redact_secrets`), не на диске, не в ошибках; в логах `login_id` и маска.

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import httpx2
-from telethon import types, utils
+from telethon import errors, types, utils
 from telethon.sessions import StringSession
 from telethon.tl.custom import Message
 
@@ -203,3 +203,72 @@ class FakeCore:
             ]
             return httpx2.Response(200, json={"chats": chats})
         return httpx2.Response(404, json={"detail": "Not Found"})
+
+
+class FakeLoginClient:
+    """A Telethon client in the middle of logging in by phone and code."""
+
+    CODE = "12345"
+    PASSWORD = "cloud-pass"
+
+    def __init__(self, *, needs_password: bool = False, flood_on_send: int = 0) -> None:
+        self.needs_password = needs_password
+        self.flood_on_send = flood_on_send
+        self.session = StringSession()
+        self.connected = False
+        self.authorized = False
+        self.logged_out = False
+        self.sign_ins: list[dict[str, Any]] = []
+
+    async def connect(self) -> None:
+        self.connected = True
+
+    def is_connected(self) -> bool:
+        return self.connected
+
+    async def disconnect(self) -> None:
+        self.connected = False
+
+    async def send_code_request(self, phone: str) -> Any:
+        if self.flood_on_send:
+            raise errors.FloodWaitError(request=None, capture=self.flood_on_send)
+        if not phone.startswith("+998"):
+            raise errors.PhoneNumberInvalidError(request=None)
+        return SimpleNamespace(phone_code_hash="hash-1")
+
+    async def sign_in(
+        self,
+        phone: str | None = None,
+        code: str | None = None,
+        *,
+        password: str | None = None,
+        phone_code_hash: str | None = None,
+    ) -> Any:
+        self.sign_ins.append({"phone": phone, "code": code, "password": password})
+        if password is not None:
+            if password != self.PASSWORD:
+                raise errors.PasswordHashInvalidError(request=None)
+        elif code == "00000":
+            raise errors.PhoneCodeExpiredError(request=None)
+        elif code != self.CODE or phone_code_hash != "hash-1":
+            raise errors.PhoneCodeInvalidError(request=None)
+        elif self.needs_password:
+            raise errors.SessionPasswordNeededError(request=None)
+        self.authorized = True
+        return _ENTITIES[ME]
+
+    async def __call__(self, request: Any) -> Any:
+        return SimpleNamespace(hint="cat's name")
+
+    async def get_me(self) -> Any:
+        return types.User(
+            id=ME, access_hash=1, first_name="Mama", username="mama", phone="998901234567"
+        )
+
+    async def is_user_authorized(self) -> bool:
+        return self.authorized
+
+    async def log_out(self) -> bool:
+        self.logged_out = True
+        self.connected = False
+        return True
