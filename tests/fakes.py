@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx2
 from telethon import types, utils
+from telethon.sessions import StringSession
 from telethon.tl.custom import Message
 
 from telegram_mcp.archive import CoreArchive
@@ -39,6 +40,7 @@ class FakeTelegram:
         self.history = {chat_id: sorted(ids) for chat_id, ids in history.items()}
         self.fetches: list[tuple[int, dict[str, Any]]] = []
         self.fail_with: Exception | None = None
+        self.session = StringSession()
 
     async def get_me(self) -> Any:
         return _ENTITIES[ME]

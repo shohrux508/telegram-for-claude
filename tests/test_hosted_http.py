@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -15,23 +16,29 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.types import CallToolResult, TextContent
 from pydantic import SecretStr
 from starlette.applications import Starlette
+from telethon.sessions import StringSession
 
 from telegram_mcp import cli
 from telegram_mcp.config import Settings
 from telegram_mcp.hosted.app import build_http_app
 from telegram_mcp.hosted.auth import WorkerConfigError
 from telegram_mcp.hosted.scope import ScopedAccountManager
+from telegram_mcp.hosted.session_store import open_store
 
 KEY = "k" * 40
+SESSION_KEY = base64.b64encode(bytes(range(32))).decode()
 BASE = "http://127.0.0.1:8080"
 
 
 @pytest.fixture
 def worker_settings(settings: Settings) -> Settings:
+    worker = settings.model_copy(
+        update={"worker_key": SecretStr(KEY), "session_key": SecretStr(SESSION_KEY)}
+    )
+    store = open_store(worker)
     for name in ("a", "b"):
-        settings.sessions_dir.mkdir(parents=True, exist_ok=True)
-        (settings.sessions_dir / f"{name}.session").touch()
-    return settings.model_copy(update={"worker_key": SecretStr(KEY)})
+        store.save(name, StringSession())
+    return worker
 
 
 @pytest.fixture(autouse=True)
@@ -211,9 +218,15 @@ async def test_worker_never_has_an_archive(worker_settings: Settings) -> None:
 
 
 @pytest.mark.parametrize("key", ["", "short-key"])
-def test_worker_refuses_to_start_without_a_long_key(settings: Settings, key: str) -> None:
+def test_worker_refuses_to_start_without_a_long_key(worker_settings: Settings, key: str) -> None:
     with pytest.raises(WorkerConfigError, match="TELEGRAM_MCP_WORKER_KEY"):
-        build_http_app(settings.model_copy(update={"worker_key": SecretStr(key)}))
+        build_http_app(worker_settings.model_copy(update={"worker_key": SecretStr(key)}))
+
+
+@pytest.mark.parametrize("key", ["", "not base64!", base64.b64encode(b"short").decode()])
+def test_worker_refuses_to_start_without_a_session_key(worker_settings: Settings, key: str) -> None:
+    with pytest.raises(WorkerConfigError, match="TELEGRAM_MCP_SESSION_KEY"):
+        build_http_app(worker_settings.model_copy(update={"session_key": SecretStr(key)}))
 
 
 def test_serve_http_command_exits_without_a_key(

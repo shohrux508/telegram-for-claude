@@ -14,6 +14,8 @@ dependencies = [
     "starlette>=0.40",
     "uvicorn>=0.30",
     "python-dotenv>=1.0",
+    # Worker session encryption (T-17); already installed through mcp[crypto].
+    "cryptography>=43",
 ]
 
 [project.optional-dependencies]

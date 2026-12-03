@@ -11,12 +11,13 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 from telethon import TelegramClient
-from telethon.sessions import SQLiteSession
+from telethon.sessions import SQLiteSession, StringSession
 
 from telegram_mcp import __version__
 from telegram_mcp.config import Settings
 
 if TYPE_CHECKING:
+    from telegram_mcp.hosted.session_store import SessionStore
     from telegram_mcp.policy import ChatPolicy
 
 log = structlog.get_logger(__name__)
@@ -88,17 +89,37 @@ def parse_chat_ref(chat: str | int) -> str | int:
 
 
 class AccountManager:
-    """Owns the Telethon clients and connects them lazily, on first use."""
+    """Owns the Telethon clients and connects them lazily, on first use.
 
-    def __init__(self, settings: Settings) -> None:
+    Sessions are plain Telethon files in the data folder, or, when
+    TELEGRAM_MCP_SESSION_KEY is set (the worker), the encrypted store.
+    """
+
+    def __init__(self, settings: Settings, store: SessionStore | None = None) -> None:
         self._settings = settings
+        if store is None and settings.worker_sessions:
+            from telegram_mcp.hosted.session_store import open_store
+
+            store = open_store(settings)
+        self._store = store
         self._clients: dict[str, Any] = {}
         self._lock = asyncio.Lock()
 
+    @property
+    def store(self) -> SessionStore | None:
+        return self._store
+
     def session_path(self, account: str) -> Path:
+        if self._store is not None:
+            return self._store.path(account)
         return self._settings.sessions_dir / f"{validate_account_name(account)}{_SESSION_SUFFIX}"
 
+    def has_session(self, account: str) -> bool:
+        return self.session_path(account).is_file()
+
     def list_accounts(self) -> list[str]:
+        if self._store is not None:
+            return self._store.names()
         sessions_dir = self._settings.sessions_dir
         if not sessions_dir.is_dir():
             return []
@@ -120,16 +141,25 @@ class AccountManager:
         )
 
     def build_client(self, account: str) -> Any:
-        """Create a client without connecting it. Must be called inside a running loop."""
+        """Create a client without connecting it. Must be called inside a running loop.
+
+        With the store, an account without a saved session starts from an empty one
+        (a new login); call `persist` once it is authorized.
+        """
         if not self._settings.api_configured:
             raise TelegramMCPError(
                 "No Telegram API ID is configured. The user must open the Telegram for Claude "
                 "settings and fill in the API ID under 'Advanced'."
             )
-        path = self.session_path(account)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        session: Any
+        if self._store is not None:
+            session = self._store.load(account) if self._store.exists(account) else StringSession()
+        else:
+            path = self.session_path(account)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            session = SharedSQLiteSession(str(path))
         return TelegramClient(
-            SharedSQLiteSession(str(path)),
+            session,
             self._settings.api_id,
             self._settings.api_hash.get_secret_value(),
             # The server only issues requests; skipping the update stream keeps it idle.
@@ -138,6 +168,19 @@ class AccountManager:
             device_model="Unofficial Telegram for Claude",
             app_version=__version__,
         )
+
+    def persist(self, account: str, client: Any) -> None:
+        """Write the client's current session back to the store (no-op for plain files).
+
+        Telethon changes a session on its own (another data center, a new auth key),
+        so this runs after connecting and before disconnecting.
+        """
+        if self._store is not None:
+            self._store.save(account, client.session)
+
+    def forget(self, account: str) -> None:
+        """Delete the account's saved session. Does not log it out on Telegram's side."""
+        self.session_path(account).unlink(missing_ok=True)
 
     async def get(self, account: str | None = None) -> Any:
         """Return a connected, authorized client for the account."""
@@ -152,13 +195,14 @@ class AccountManager:
             return client
 
     async def _connect(self, name: str) -> Any:
-        if not self.session_path(name).exists():
+        if not self.has_session(name):
             raise TelegramMCPError(_login_hint(name, "is not logged in"))
         client = self.build_client(name)
         await client.connect()
         if not await client.is_user_authorized():
             await client.disconnect()
             raise TelegramMCPError(_login_hint(name, "has an expired or revoked session"))
+        self.persist(name, client)
         log.info("account_connected", account=name)
         return client
 
@@ -166,6 +210,10 @@ class AccountManager:
         async with self._lock:
             clients, self._clients = self._clients, {}
         for name, client in clients.items():
+            try:
+                self.persist(name, client)
+            except Exception:
+                log.warning("account_persist_failed", account=name, exc_info=True)
             try:
                 await client.disconnect()
             except Exception:

@@ -10,3 +10,8 @@
 - `scope.py` — `X-TG-Accounts` → contextvar на время запроса; `ScopedAccountManager` видит только эти
   аккаунты, чужое имя — `unknown account: <имя>`. Без заголовка — ноль аккаунтов. `X-TG-Person` — только в логи.
 - Host/Origin для `/mcp` — из `TELEGRAM_MCP_HTTP_ALLOWED_HOSTS`.
+- `session_store.py` — сессии воркера (T-17): `data/sessions/<name>.session.enc`, StringSession под AES-GCM
+  ключом `TELEGRAM_MCP_SESSION_KEY` (32 байта, base64), имя аккаунта — в AAD, свежий nonce, запись атомарная,
+  права 600. `AccountManager` берёт store сам, если ключ задан; после подключения и при остановке пишет сессию
+  обратно. Нет ключа — воркер не стартует. **Ключ потерян — сессии не вернуть: все входят заново.**
+  Запасной вход по SSH: `telegram-mcp login --account <имя>` с теми же переменными — пишет в store.

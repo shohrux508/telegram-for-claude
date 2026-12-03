@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     worker_key: SecretStr = SecretStr("")
     # Host header values the worker answers to, e.g. "tgw.example.com".
     http_allowed_hosts: Annotated[list[str], NoDecode] = ["127.0.0.1", "localhost"]
+    # 32 random bytes in base64. When set, sessions are kept encrypted in
+    # sessions/<name>.session.enc instead of plain Telethon files (worker mode, T-17).
+    session_key: SecretStr = SecretStr("")
 
     @classmethod
     def settings_customise_sources(
@@ -157,6 +160,11 @@ class Settings(BaseSettings):
             has_core = bool(self.core_url and self.core_token.get_secret_value())
             self.archive_mode = "core" if has_core else "local"
         return self
+
+    @property
+    def worker_sessions(self) -> bool:
+        """Sessions live in the encrypted store, not in plain Telethon files."""
+        return bool(self.session_key.get_secret_value())
 
     @property
     def api_configured(self) -> bool:

@@ -36,6 +36,7 @@ async def _login(manager: AccountManager, account: str) -> None:
     # terminal. They go straight to Telegram and are never stored or logged.
     await client.start()
     try:
+        manager.persist(account, client)
         me = await client.get_me()
         print(f"\nLogged in as {format_entity(me)}")
         print(f"Account name: {account}")
@@ -62,12 +63,13 @@ async def _accounts(manager: AccountManager) -> None:
 
 
 async def _logout(manager: AccountManager, account: str) -> None:
-    if not manager.session_path(account).exists():
+    if not manager.has_session(account):
         sys.exit(f"No such account: {account}")
     client = manager.build_client(account)
     await client.connect()
-    # Revokes the session on Telegram's side and deletes the local session file.
+    # Revokes the session on Telegram's side, then deletes the saved one.
     await client.log_out()
+    manager.forget(account)
     print(f"Logged out and removed account {account}.")
 
 

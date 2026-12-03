@@ -8,8 +8,9 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
 
 from telegram_mcp.config import Settings
-from telegram_mcp.hosted.auth import WorkerAuthMiddleware, check_worker_key
+from telegram_mcp.hosted.auth import WorkerAuthMiddleware, WorkerConfigError, check_worker_key
 from telegram_mcp.hosted.scope import ScopedAccountManager
+from telegram_mcp.hosted.session_store import SessionStoreError, open_store
 from telegram_mcp.server import build_server
 
 
@@ -40,7 +41,12 @@ def build_http_app(settings: Settings) -> Starlette:
     check_worker_key(key)
     # T-08: no message archive on the server until the owner decides otherwise.
     settings = settings.model_copy(update={"archive_mode": "off"})
-    server = build_server(settings, background_sync=False, manager=ScopedAccountManager(settings))
+    try:
+        store = open_store(settings)
+    except SessionStoreError as exc:
+        raise WorkerConfigError(str(exc)) from exc
+    manager = ScopedAccountManager(settings, store)
+    server = build_server(settings, background_sync=False, manager=manager)
 
     server.custom_route("/healthz", methods=["GET"])(_healthz)
 
