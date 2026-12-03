@@ -17,7 +17,8 @@
    `TELEGRAM_MCP_LOG_LEVEL=INFO` — комментарий к каждой и команды генерации ключей.
 5. `deploy/README.md` — путь владельца, команды целиком:
    - VPS Ubuntu, 1 ГБ RAM; SSH по ключу, пароль выключен; ufw: 22, 80, 443; Docker.
-   - DNS: A-запись `tgw` на IP сервера (перекрывает общую запись поддоменов core).
+   - DNS: A-запись `tgw` на IP сервера (перекрывает общий `*` core); в Cloudflare — без прокси (серое облако),
+     иначе Caddy не получит сертификат.
    - api_id на my.telegram.org, App title «Unofficial Telegram for Claude».
    - `git clone`, `cp deploy/.env.example deploy/.env`, сгенерировать оба ключа, `docker compose -f deploy/compose.yaml up -d --build`.
    - Проверка: `https://tgw.shohruxbekyigitaliev.uz/healthz` → `ok`; `/mcp` без ключа → 404.
