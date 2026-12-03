@@ -2,9 +2,11 @@
 _Обновлено 2026-12-03, архитектором (процесс v3)._
 
 ## В работе
-- **А — Opus:** 004 worker_deploy (001–003 готовы; ветка `claude/nifty-volta-i8fm8f`, 3 дек)
 
 ## Ждёт
+- **Владельца:** слить ветку `claude/nifty-volta-i8fm8f` в main (цепочка А целиком: 001–004; среда сессии не пушит в main). После слияния Б (005) и 009 свободны.
+- **Архитектора:** ревью цепочки А — docs/log/2026-12-03_001_hosted_http.md, …_002_session_store.md, …_003_admin_login_api.md, …_004_worker_deploy.md (вопросы: коды ошибок `/admin` вне контракта — лог 003).
+- **Владельца:** развернуть воркер по deploy/README.md, передать `TG_WORKER_URL` и `TG_WORKER_KEY` в core.
 
 ## Дальше
 **А — Opus:** 001 hosted_http → 002 session_store → 003 admin_login_api → 004 worker_deploy → СТОП (владелец: VPS, DNS `tgw`, ключи, передать `TG_WORKER_URL` и `TG_WORKER_KEY` в core — по deploy/README.md)
