@@ -1,0 +1,46 @@
+# docker compose -f deploy/compose.yaml up -d --build   (from the repository root)
+name: tgw
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    env_file: .env
+    environment:
+      # Fixed for the worker whatever .env says: no archive on the server (T-08).
+      TELEGRAM_MCP_ARCHIVE_MODE: "off"
+    volumes:
+      - data:/data
+    # No published ports: only Caddy reaches the worker, over the compose network.
+    expose:
+      - "8080"
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2.10
+    depends_on:
+      - app
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

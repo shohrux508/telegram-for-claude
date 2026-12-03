@@ -16,3 +16,6 @@ build/
 build.env
 src/telegram_mcp/_embedded.py
 *.spec
+
+# Encrypted worker sessions
+*.session.enc

@@ -1,0 +1,21 @@
+# TLS for the worker. DOMAIN comes from deploy/.env, e.g. tgw.shohruxbekyigitaliev.uz.
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	reverse_proxy app:8080
+
+	log {
+		output stdout
+		format filter {
+			# core's key travels in Authorization: never in the logs.
+			request>headers>Authorization delete
+			request>headers>Cookie delete
+		}
+	}
+}

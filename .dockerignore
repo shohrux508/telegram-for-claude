@@ -1,0 +1,16 @@
+# Only pyproject.toml, uv.lock, README.md and src/ go into the worker image.
+.git
+.venv
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+dist
+build
+docs
+tests
+packaging
+**/.env
+**/*.session
+**/*.session-journal
+**/*.session.enc
