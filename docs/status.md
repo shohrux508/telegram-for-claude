@@ -2,7 +2,7 @@
 _Обновлено 2026-12-03, архитектором (процесс v3)._
 
 ## В работе
-- **А — Opus:** 001 hosted_http (ветка `claude/nifty-volta-i8fm8f`, 3 дек)
+- **А — Opus:** 002 session_store (001 готова; ветка `claude/nifty-volta-i8fm8f`, 3 дек)
 
 ## Ждёт
 
