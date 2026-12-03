@@ -97,6 +97,16 @@ class Settings(BaseSettings):
     auto_sync: bool = True
     sync_interval_minutes: int = Field(default=10, ge=1, le=1440)
 
+    # Worker on the VPS (`telegram-mcp serve-http`), reached only by core. Never
+    # editable from the settings page.
+    http_host: str = "127.0.0.1"
+    http_port: int = Field(default=8080, ge=1, le=65535)
+    # Shared secret core sends as `Authorization: Bearer ...`; the worker refuses to
+    # start without one (at least 32 characters).
+    worker_key: SecretStr = SecretStr("")
+    # Host header values the worker answers to, e.g. "tgw.example.com".
+    http_allowed_hosts: Annotated[list[str], NoDecode] = ["127.0.0.1", "localhost"]
+
     @classmethod
     def settings_customise_sources(
         cls,
@@ -123,6 +133,13 @@ class Settings(BaseSettings):
     def _split_hidden_chats(cls, value: Any) -> Any:
         if isinstance(value, str):
             return [int(part) for part in value.replace(";", ",").split(",") if part.strip()]
+        return value
+
+    @field_validator("http_allowed_hosts", mode="before")
+    @classmethod
+    def _split_allowed_hosts(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return [part.strip() for part in value.replace(";", ",").split(",") if part.strip()]
         return value
 
     @field_validator("core_url")

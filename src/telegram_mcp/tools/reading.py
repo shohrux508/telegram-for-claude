@@ -93,7 +93,11 @@ def register(
                 lines.append(f"{name}: {format_entity(me)}")
             except (TelegramMCPError, RPCError, ConnectionError) as exc:
                 lines.append(f"{name}: unavailable ({exc})")
-        lines.append(f"Used when `account` is omitted: {manager.resolve_account_name(None)}")
+        try:
+            fallback = manager.resolve_account_name(None)
+        except TelegramMCPError:
+            fallback = "none, pass `account` explicitly"
+        lines.append(f"Used when `account` is omitted: {fallback}")
         return "\n".join(lines)
 
     @telegram_tool(server, READ)

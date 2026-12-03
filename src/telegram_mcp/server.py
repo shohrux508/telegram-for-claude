@@ -54,13 +54,18 @@ def make_archive(settings: Settings) -> Archive | None:
 
 
 def build_server(
-    settings: Settings, archive: Archive | None = None, *, background_sync: bool | None = None
+    settings: Settings,
+    archive: Archive | None = None,
+    *,
+    background_sync: bool | None = None,
+    manager: AccountManager | None = None,
 ) -> MCPServer:
     """Build the server. `archive` overrides the one made from settings (used by tests).
 
     background_sync defaults to settings.auto_sync, and only applies with an archive.
+    `manager` replaces the plain one, e.g. with the worker's per-request view of accounts.
     """
-    manager = AccountManager(settings)
+    manager = manager or AccountManager(settings)
     archive = archive or make_archive(settings)
     policy = ChatPolicy(settings.hidden_chats)
     run_sync = settings.auto_sync if background_sync is None else background_sync
@@ -89,6 +94,7 @@ def build_server(
         log_level=settings.log_level,
     )
     reading.register(server, manager, settings, policy)
+    writing.register_drafts(server, manager, settings, policy)
     if not settings.read_only:
         writing.register(server, manager, settings, policy)
     if archive is not None:

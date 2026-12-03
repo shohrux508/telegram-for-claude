@@ -43,6 +43,12 @@ class FakeTelegram:
     async def get_me(self) -> Any:
         return _ENTITIES[ME]
 
+    def is_connected(self) -> bool:
+        return True
+
+    async def disconnect(self) -> None:
+        return None
+
     async def iter_dialogs(self, **_: Any) -> AsyncIterator[SimpleNamespace]:
         for chat_id, ids in self.history.items():
             entity = _ENTITIES[chat_id]

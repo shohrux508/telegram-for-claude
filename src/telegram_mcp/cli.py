@@ -122,6 +122,9 @@ def main() -> None:
     )
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("serve", help="run the MCP server over stdio (default)")
+    commands.add_parser(
+        "serve-http", help="run the worker for core over HTTP (needs TELEGRAM_MCP_WORKER_KEY)"
+    )
     commands.add_parser("settings", help="open the settings page in the browser")
     login = commands.add_parser("login", help="log an account in interactively")
     login.add_argument(
@@ -167,6 +170,15 @@ def main() -> None:
         from telegram_mcp.server import build_server
 
         build_server(settings).run("stdio")
+        return
+    if command == "serve-http":
+        from telegram_mcp.hosted.app import run_worker
+        from telegram_mcp.hosted.auth import WorkerConfigError
+
+        try:
+            run_worker(settings)
+        except WorkerConfigError as exc:
+            sys.exit(str(exc))
         return
 
     manager = AccountManager(settings)

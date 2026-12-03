@@ -1,0 +1,72 @@
+"""`telegram-mcp serve-http`: the worker core talks to (docs/worker-api.md)."""
+
+from __future__ import annotations
+
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse, Response
+
+from telegram_mcp.config import Settings
+from telegram_mcp.hosted.auth import WorkerAuthMiddleware, check_worker_key
+from telegram_mcp.hosted.scope import ScopedAccountManager
+from telegram_mcp.server import build_server
+
+
+def transport_security(hosts: list[str]) -> TransportSecuritySettings:
+    """Host and Origin checks for /mcp, from TELEGRAM_MCP_HTTP_ALLOWED_HOSTS."""
+    allowed_hosts = [pattern for host in hosts for pattern in (host, f"{host}:*")]
+    allowed_origins = [
+        f"{scheme}://{pattern}" for scheme in ("https", "http") for pattern in allowed_hosts
+    ]
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+        allowed_origins=allowed_origins,
+    )
+
+
+async def _healthz(_: Request) -> Response:
+    return PlainTextResponse("ok")
+
+
+def build_http_app(settings: Settings) -> Starlette:
+    """The worker app: MCP on /mcp, `GET /healthz`, all behind core's key.
+
+    The MCP server's lifespan (closing the Telethon clients) is the app's lifespan,
+    entered once at startup and left once at shutdown; every request reuses it.
+    """
+    key = settings.worker_key.get_secret_value()
+    check_worker_key(key)
+    # T-08: no message archive on the server until the owner decides otherwise.
+    settings = settings.model_copy(update={"archive_mode": "off"})
+    server = build_server(settings, background_sync=False, manager=ScopedAccountManager(settings))
+
+    server.custom_route("/healthz", methods=["GET"])(_healthz)
+
+    app = server.streamable_http_app(
+        streamable_http_path="/mcp",
+        # A fresh MCP session per request: the accounts in scope come with each
+        # request, and nothing is left over between people.
+        stateless_http=True,
+        json_response=True,
+        transport_security=transport_security(settings.http_allowed_hosts),
+        host=settings.http_host,
+    )
+    app.add_middleware(WorkerAuthMiddleware, key=key)
+    return app
+
+
+def run_worker(settings: Settings) -> None:
+    import uvicorn
+
+    app = build_http_app(settings)
+    uvicorn.run(
+        app,
+        host=settings.http_host,
+        port=settings.http_port,
+        log_level=settings.log_level.lower(),
+        # The proxy in front (Caddy) adds nothing the worker needs.
+        proxy_headers=False,
+        server_header=False,
+    )

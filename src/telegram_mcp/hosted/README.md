@@ -1,0 +1,12 @@
+# hosted — воркер на VPS
+
+`telegram-mcp serve-http`: те же инструменты по HTTP, но клиент один — core (`apps/tg`).
+Контракт — `docs/worker-api.md`, решения T-12, T-13.
+
+- `app.py` — `build_http_app(settings)`: MCP (stateless, JSON) на `/mcp`, `GET /healthz`; `run_worker` — uvicorn.
+  Архив на воркере выключен всегда (T-08). Lifespan сервера = lifespan приложения, один раз.
+- `auth.py` — middleware: всё, кроме `GET /healthz`, — только с `Authorization: Bearer <TELEGRAM_MCP_WORKER_KEY>`
+  (`hmac.compare_digest`), иначе пустой 404. Ключ пустой или короче 32 — воркер не стартует.
+- `scope.py` — `X-TG-Accounts` → contextvar на время запроса; `ScopedAccountManager` видит только эти
+  аккаунты, чужое имя — `unknown account: <имя>`. Без заголовка — ноль аккаунтов. `X-TG-Person` — только в логи.
+- Host/Origin для `/mcp` — из `TELEGRAM_MCP_HTTP_ALLOWED_HOSTS`.

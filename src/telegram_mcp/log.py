@@ -15,6 +15,8 @@ def configure_logging(level: str = "INFO") -> None:
     logging.getLogger("telethon").setLevel(max(numeric_level, logging.WARNING))
     structlog.configure(
         processors=[
+            # The worker binds who is asking (X-TG-Person) for the length of a request.
+            structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso"),
             structlog.dev.ConsoleRenderer(colors=False),
